@@ -47,6 +47,48 @@ def test_bank_cases_are_playable(bank_path):
         assert len(case["symptoms"]) >= 2
         assert case["answer"] not in case["symptoms"]  # pas de réponse visible
         assert len(case["explanation"]["factors"]) <= 3
+        # une explication « bonne réponse plutôt que X » par mauvais choix
+        wrong = {c for c in case["choices"] if c != case["answer"]}
+        assert set(case["explanations"]) == wrong
+        for choice, expl in case["explanations"].items():
+            assert expl["versus"] == choice
+            assert all(f["present"] for f in expl["factors"])
+
+
+def test_wrong_answer_gets_the_matching_explanation(engine):
+    case = engine.new_case()
+    wrong = wrong_of(engine, case)
+    result = engine.answer(case["case_id"], wrong)
+    assert not result["correct"]
+    assert result["explanation"]["versus"] == wrong
+
+
+def test_feedback_quotes_dataset_frequencies():
+    from backend.src.game import build_feedback  # pylint: disable=C0415
+
+    explanation = {
+        "disease": "arthritis of the hip",
+        "versus": "chronic pain disorder",
+        "factors": [
+            {
+                "symptom": "hip stiffness",
+                "present": True,
+                "direction": "pour",
+                "contribution": 10.2,
+                "freq_disease": 0.51,
+                "freq_versus": 0.0,
+            }
+        ],
+    }
+    text = build_feedback(False, explanation)
+    assert "hip stiffness" in text and "51 %" in text and "0 %" in text
+
+
+def test_random_forest_is_still_explainable(rf_explainer):
+    symptoms = ["s0", "s1", "s2"]
+    disease = rf_explainer.predict_top_k(symptoms)[0]["disease"]
+    result = rf_explainer.explain(symptoms, disease)
+    assert result["disease"] == disease and len(result["factors"]) <= 3
 
 
 def test_case_format_and_no_answer_leak(engine):

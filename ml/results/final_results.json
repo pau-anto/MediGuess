@@ -1,0 +1,66 @@
+[
+ {
+  "family": "Naive Bayes",
+  "name": "NB alpha=0.01",
+  "params": {
+   "alpha": 0.01
+  },
+  "top1": 0.8716904689557379,
+  "top4": 0.975893851919376,
+  "f1_macro": 0.8749546395987285,
+  "log_loss": 0.29028881592586253,
+  "fit_s": 3.2,
+  "pred_ms_per_case": 0.0238,
+  "size_mb": 3.6,
+  "best_rounds": null
+ },
+ {
+  "family": "Random Forest",
+  "name": "RF 200 arbres, prof. 30, feuille 2 (actuel)",
+  "params": {
+   "n_estimators": 200,
+   "max_depth": 30,
+   "min_samples_leaf": 2,
+   "n_jobs": 2
+  },
+  "top1": 0.7732,
+  "top4": 0.89,
+  "f1_macro": null,
+  "log_loss": null,
+  "fit_s": 40.6,
+  "pred_ms_per_case": null,
+  "size_mb": 5289.0,
+  "best_rounds": null
+ },
+ {
+  "family": "Régression logistique",
+  "name": "LogReg C=10",
+  "params": {
+   "C": 10.0
+  },
+  "top1": 0.8664033221918364,
+  "top4": 0.9750227894257065,
+  "f1_macro": 0.8525651239153704,
+  "log_loss": 0.3141830563545227,
+  "fit_s": 219.0,
+  "pred_ms_per_case": 0.0079,
+  "size_mb": 0.9,
+  "best_rounds": null
+ },
+ {
+  "family": "XGBoost",
+  "name": "XGB prof. 4, lr 0.3",
+  "params": {
+   "max_depth": 4,
+   "learning_rate": 0.3
+  },
+  "top1": 0.8442013572369087,
+  "top4": 0.9626658563759749,
+  "f1_macro": 0.7560521018710987,
+  "log_loss": 0.4642980396747589,
+  "fit_s": 1945.7,
+  "pred_ms_per_case": 0.1828,
+  "size_mb": 55.1,
+  "best_rounds": 69
+ }
+]

@@ -74,18 +74,27 @@ def build_bank(explainer, features, target, n_cases, seed=42):
     drawn = draw_cases(
         features.reset_index(drop=True), target.reset_index(drop=True), n_cases, rng
     )
-    # Tri par maladie : l'explainer SHAP mono-classe est construit une fois
-    # par maladie et mis en cache -> beaucoup plus rapide.
+    # Tri par maladie : avec le Random Forest, l'explainer SHAP mono-classe
+    # est construit une fois par maladie et mis en cache -> plus rapide.
     drawn.sort(key=lambda case: case[0])
     cases = []
     for i, (disease, symptoms) in enumerate(drawn, start=1):
-        explanation = explainer.explain(symptoms, disease)
+        choices = build_choices(explainer, disease, symptoms)
+        wrong = [c for c in choices if c != disease]
+        # Bonne réponse : comparée au distracteur le plus probable.
+        # Mauvaise réponse : « pourquoi la bonne réponse plutôt que CE choix »,
+        # pré-calculé pour chacun des 3 distracteurs.
+        explanations = {
+            choice: explainer.explain(symptoms, disease, versus=choice)
+            for choice in wrong
+        }
         cases.append(
             {
                 "answer": disease,
                 "symptoms": symptoms,
-                "choices": build_choices(explainer, disease, symptoms),
-                "explanation": explanation,
+                "choices": choices,
+                "explanation": explanations[wrong[0]],
+                "explanations": explanations,
             }
         )
         if i % 200 == 0:

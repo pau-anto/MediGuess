@@ -248,7 +248,7 @@ function showResult(chosen, { correct, correct_answer, points, feedback, explana
   stamp.className = `stamp ${correct ? "ok" : "ko"}`;
   stamp.hidden = false;
 
-  // Surligne dans le dossier les symptômes décisifs (SHAP, présents et "pour")
+  // Surligne dans le dossier les symptômes décisifs (présents et "pour")
   const keys = new Set(explanation.factors
     .filter((f) => f.present && f.direction === "pour").map((f) => f.symptom));
   document.querySelectorAll("#symptoms li").forEach((li) =>
@@ -280,8 +280,11 @@ function showResult(chosen, { correct, correct_answer, points, feedback, explana
       li.className = f.direction === "pour" ? "for" : "against";
       li.innerHTML = '<span class="name"><small></small></span><span class="bar"><span></span></span>';
       li.querySelector(".name").prepend(capitalize(f.symptom));
-      li.querySelector("small").textContent =
-        `${f.present ? "Présent" : "Absent"}, ${f.direction === "pour" ? "oriente vers" : "éloigne de"} ce diagnostic`;
+      // Naive Bayes : fréquences réelles du dataset ; sinon libellé générique
+      li.querySelector("small").textContent = "freq_disease" in f && explanation.versus
+        ? `Chez ${Math.round(f.freq_disease * 100)} % des cas de ${explanation.disease}, ` +
+          `${Math.round(f.freq_versus * 100)} % de ${explanation.versus}`
+        : `${f.present ? "Présent" : "Absent"}, ${f.direction === "pour" ? "oriente vers" : "éloigne de"} ce diagnostic`;
       li.querySelector(".bar span").style.width =
         `${Math.round((Math.abs(f.contribution) / maxWeight) * 100)}%`;
       list.append(li);

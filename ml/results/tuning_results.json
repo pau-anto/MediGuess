@@ -1,0 +1,342 @@
+[
+ {
+  "family": "Naive Bayes",
+  "name": "NB alpha=0.01",
+  "params": {
+   "alpha": 0.01
+  },
+  "top1": 0.87185,
+  "top4": 0.9751,
+  "f1_macro": 0.8722944087055134,
+  "log_loss": 0.2961409750364429,
+  "fit_s": 1.0,
+  "pred_ms_per_case": 0.0249,
+  "size_mb": 3.6,
+  "best_rounds": null
+ },
+ {
+  "family": "Naive Bayes",
+  "name": "NB alpha=0.1",
+  "params": {
+   "alpha": 0.1
+  },
+  "top1": 0.86575,
+  "top4": 0.9727,
+  "f1_macro": 0.811020580034398,
+  "log_loss": 0.3227630977240137,
+  "fit_s": 1.0,
+  "pred_ms_per_case": 0.0235,
+  "size_mb": 3.6,
+  "best_rounds": null
+ },
+ {
+  "family": "Naive Bayes",
+  "name": "NB alpha=1",
+  "params": {
+   "alpha": 1.0
+  },
+  "top1": 0.7992,
+  "top4": 0.9273,
+  "f1_macro": 0.5395973869504644,
+  "log_loss": 1.0439655160033152,
+  "fit_s": 0.8,
+  "pred_ms_per_case": 0.0198,
+  "size_mb": 3.6,
+  "best_rounds": null
+ },
+ {
+  "family": "Régression logistique",
+  "name": "LogReg C=1",
+  "params": {
+   "C": 1.0
+  },
+  "top1": 0.86185,
+  "top4": 0.9727,
+  "f1_macro": 0.81985792725199,
+  "log_loss": 0.4725111424922943,
+  "fit_s": 40.8,
+  "pred_ms_per_case": 0.0078,
+  "size_mb": 0.9,
+  "best_rounds": null
+ },
+ {
+  "family": "Régression logistique",
+  "name": "LogReg C=10",
+  "params": {
+   "C": 10.0
+  },
+  "top1": 0.86365,
+  "top4": 0.9737,
+  "f1_macro": 0.8532032878048448,
+  "log_loss": 0.3445128798484802,
+  "fit_s": 58.0,
+  "pred_ms_per_case": 0.0078,
+  "size_mb": 0.9,
+  "best_rounds": null
+ },
+ {
+  "family": "Random Forest",
+  "name": "RF 200 arbres, prof. 30, feuille 2 (actuel)",
+  "params": {
+   "n_estimators": 200,
+   "max_depth": 30,
+   "min_samples_leaf": 2
+  },
+  "top1": 0.77855,
+  "top4": 0.89935,
+  "f1_macro": 0.608055125645285,
+  "log_loss": 2.5426787229153307,
+  "fit_s": 13.2,
+  "pred_ms_per_case": 0.225,
+  "size_mb": 2617.3,
+  "best_rounds": null
+ },
+ {
+  "family": "Random Forest",
+  "name": "RF 200 arbres, prof. 20, feuille 2",
+  "params": {
+   "n_estimators": 200,
+   "max_depth": 20,
+   "min_samples_leaf": 2
+  },
+  "top1": 0.6879,
+  "top4": 0.81005,
+  "f1_macro": 0.4823936686655433,
+  "log_loss": 3.2880154413667624,
+  "fit_s": 7.6,
+  "pred_ms_per_case": 0.2096,
+  "size_mb": 1286.5,
+  "best_rounds": null
+ },
+ {
+  "family": "Random Forest",
+  "name": "RF 50 arbres, prof. 30, feuille 2",
+  "params": {
+   "n_estimators": 50,
+   "max_depth": 30,
+   "min_samples_leaf": 2
+  },
+  "top1": 0.71665,
+  "top4": 0.8453,
+  "f1_macro": 0.5418711356461176,
+  "log_loss": 2.6629986217800536,
+  "fit_s": 3.6,
+  "pred_ms_per_case": 0.0419,
+  "size_mb": 653.4,
+  "best_rounds": null
+ },
+ {
+  "family": "Random Forest",
+  "name": "RF 50 arbres, prof. illimitée, feuille 2",
+  "params": {
+   "n_estimators": 50,
+   "max_depth": null,
+   "min_samples_leaf": 2
+  },
+  "top1": 0.84315,
+  "top4": 0.96635,
+  "f1_macro": 0.8125589268270315,
+  "log_loss": 0.8218113194010143,
+  "fit_s": 8.8,
+  "pred_ms_per_case": 0.0629,
+  "size_mb": 3030.0,
+  "best_rounds": null
+ },
+ {
+  "family": "Random Forest",
+  "name": "RF 200 arbres, prof. 30, feuille 5",
+  "params": {
+   "n_estimators": 200,
+   "max_depth": 30,
+   "min_samples_leaf": 5
+  },
+  "top1": 0.7479,
+  "top4": 0.88195,
+  "f1_macro": 0.5108108762291274,
+  "log_loss": 2.7090218369603467,
+  "fit_s": 14.8,
+  "pred_ms_per_case": 0.2176,
+  "size_mb": 1184.4,
+  "best_rounds": null
+ },
+ {
+  "family": "Random Forest",
+  "name": "RF 100 arbres, prof. 30, 30 % des symptômes",
+  "params": {
+   "n_estimators": 100,
+   "max_depth": 30,
+   "min_samples_leaf": 2,
+   "max_features": 0.3
+  },
+  "top1": 0.52015,
+  "top4": 0.60555,
+  "f1_macro": 0.3486173841918426,
+  "log_loss": 3.6666938790680303,
+  "fit_s": 26.3,
+  "pred_ms_per_case": 0.1096,
+  "size_mb": 821.6,
+  "best_rounds": null
+ },
+ {
+  "family": "Extra Trees",
+  "name": "ET 50 arbres, prof. 30, feuille 2",
+  "params": {
+   "n_estimators": 50,
+   "max_depth": 30,
+   "min_samples_leaf": 2
+  },
+  "top1": 0.70525,
+  "top4": 0.83175,
+  "f1_macro": 0.5375370398409908,
+  "log_loss": 2.7043721534272698,
+  "fit_s": 3.4,
+  "pred_ms_per_case": 0.0398,
+  "size_mb": 899.0,
+  "best_rounds": null
+ },
+ {
+  "family": "XGBoost",
+  "name": "XGB prof. 4, lr 0.3",
+  "params": {
+   "max_depth": 4,
+   "learning_rate": 0.3
+  },
+  "top1": 0.82815,
+  "top4": 0.95315,
+  "f1_macro": 0.7171584579410765,
+  "log_loss": 0.5496587157249451,
+  "fit_s": 661.6,
+  "pred_ms_per_case": 0.138,
+  "size_mb": 55.4,
+  "best_rounds": 58
+ },
+ {
+  "family": "XGBoost",
+  "name": "XGB prof. 6, lr 0.3",
+  "params": {
+   "max_depth": 6,
+   "learning_rate": 0.3
+  },
+  "top1": 0.81995,
+  "top4": 0.949,
+  "f1_macro": 0.7110000503694883,
+  "log_loss": 0.6114033460617065,
+  "fit_s": 404.9,
+  "pred_ms_per_case": 0.1521,
+  "size_mb": 59.8,
+  "best_rounds": 47
+ },
+ {
+  "family": "XGBoost",
+  "name": "XGB prof. 8, lr 0.3",
+  "params": {
+   "max_depth": 8,
+   "learning_rate": 0.3
+  },
+  "top1": 0.8178,
+  "top4": 0.9477,
+  "f1_macro": 0.7068662462990597,
+  "log_loss": 0.6439847350120544,
+  "fit_s": 398.5,
+  "pred_ms_per_case": 0.1525,
+  "size_mb": 62.0,
+  "best_rounds": 42
+ },
+ {
+  "family": "XGBoost",
+  "name": "XGB prof. 6, lr 0.1",
+  "params": {
+   "max_depth": 6,
+   "learning_rate": 0.1
+  },
+  "top1": 0.8247,
+  "top4": 0.95055,
+  "f1_macro": 0.7139391651709573,
+  "log_loss": 0.6020460724830627,
+  "fit_s": 983.8,
+  "pred_ms_per_case": 0.4638,
+  "size_mb": 147.8,
+  "best_rounds": 132
+ },
+ {
+  "family": "XGBoost",
+  "name": "XGB prof. 6, lr 0.3, sous-échant. 0.8",
+  "params": {
+   "max_depth": 6,
+   "learning_rate": 0.3,
+   "subsample": 0.8,
+   "colsample_bytree": 0.8
+  },
+  "top1": 0.826,
+  "top4": 0.95175,
+  "f1_macro": 0.6972086838373723,
+  "log_loss": 0.5908955931663513,
+  "fit_s": 388.3,
+  "pred_ms_per_case": 0.147,
+  "size_mb": 57.2,
+  "best_rounds": 48
+ },
+ {
+  "family": "LightGBM",
+  "name": "LGBM 15 feuilles, lr 0.1",
+  "params": {
+   "num_leaves": 15,
+   "learning_rate": 0.1
+  },
+  "top1": 0.6695,
+  "top4": 0.80525,
+  "f1_macro": 0.6127570494973943,
+  "log_loss": 4.7417017918445,
+  "fit_s": 15.3,
+  "pred_ms_per_case": 0.0061,
+  "size_mb": 1.2,
+  "best_rounds": 1
+ },
+ {
+  "family": "LightGBM",
+  "name": "LGBM 31 feuilles, lr 0.1",
+  "params": {
+   "num_leaves": 31,
+   "learning_rate": 0.1
+  },
+  "top1": 0.6867,
+  "top4": 0.8387,
+  "f1_macro": 0.6139451306545479,
+  "log_loss": 5.506108487690391,
+  "fit_s": 19.0,
+  "pred_ms_per_case": 0.0072,
+  "size_mb": 2.1,
+  "best_rounds": 1
+ },
+ {
+  "family": "LightGBM",
+  "name": "LGBM 63 feuilles, lr 0.1",
+  "params": {
+   "num_leaves": 63,
+   "learning_rate": 0.1
+  },
+  "top1": 0.68405,
+  "top4": 0.8486,
+  "f1_macro": 0.6047278551968306,
+  "log_loss": 6.160283845954234,
+  "fit_s": 19.6,
+  "pred_ms_per_case": 0.0086,
+  "size_mb": 3.6,
+  "best_rounds": 1
+ },
+ {
+  "family": "Naive Bayes",
+  "name": "NB alpha=0.001",
+  "params": {
+   "alpha": 0.001
+  },
+  "top1": 0.87185,
+  "top4": 0.97495,
+  "f1_macro": 0.870875985081795,
+  "log_loss": 0.2974367746798354,
+  "fit_s": 1.0,
+  "pred_ms_per_case": 0.0239,
+  "size_mb": 3.6,
+  "best_rounds": null
+ }
+]

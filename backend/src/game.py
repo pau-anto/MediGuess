@@ -206,12 +206,17 @@ class GameEngine:
         case = self.cases[stored["bank_index"]]
         correct = answer == case["answer"]
         points = POINTS_CORRECT if correct else 0
+        # Erreur : explication « bonne réponse plutôt que le choix du joueur »
+        # (banques récentes) ; sinon explication générale du cas.
+        explanation = case["explanation"]
+        if not correct:
+            explanation = case.get("explanations", {}).get(answer, explanation)
         result = {
             "correct": correct,
             "correct_answer": case["answer"],
             "points": points,
-            "feedback": build_feedback(correct, case["explanation"]),
-            "explanation": case["explanation"],
+            "feedback": build_feedback(correct, explanation),
+            "explanation": explanation,
         }
         if stored["game_id"]:
             game = self._owned_game(stored["game_id"], username)
@@ -304,15 +309,30 @@ class GameEngine:
 
 
 def build_feedback(correct, explanation):
-    """Feedback provisoire à partir du top facteur (template complet : #14)."""
+    """Feedback à partir du symptôme le plus discriminant.
+
+    Avec le Naive Bayes, chaque facteur porte la part des malades qui ont
+    le symptôme (freq_disease pour la bonne réponse, freq_versus pour la
+    maladie comparée) : le feedback cite ces chiffres tels quels."""
     supporting = [
-        f["symptom"]
+        f
         for f in explanation["factors"]
         if f["present"] and f["direction"] == "pour"
     ]
     if not supporting:
         return "Aucun symptôme ne se détachait nettement sur ce cas."
     clue = supporting[0]
+    name = clue["symptom"]
+    versus = explanation.get("versus")
+    if versus and "freq_disease" in clue:
+        facts = (
+            f"{name} : présent chez {clue['freq_disease']:.0%} des cas de "
+            f"{explanation['disease']}, contre {clue['freq_versus']:.0%} "
+            f"pour {versus}."
+        ).replace("%", " %")
+        if correct:
+            return f"Bien vu ! Indice décisif : {facts}"
+        return f"L'indice qui départageait : {facts}"
     if correct:
-        return f"Bien vu : {clue} était l'indice le plus parlant."
-    return f"L'indice le plus parlant était : {clue}."
+        return f"Bien vu : {name} était l'indice le plus parlant."
+    return f"L'indice le plus parlant était : {name}."
