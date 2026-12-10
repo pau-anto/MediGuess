@@ -121,30 +121,30 @@ function advance() {
 // ---------------------------------------------------------------------------
 function renderHud() {
   const user = api.user();
-  $("player").textContent = user ? `Dr ${user}` : "Invité";
+  $("player").textContent = user ? `Dr ${user}` : "Guest";
   $("player").classList.toggle("guest", !user);
   $("admin-badge").hidden = !game.adminMode;
   $("quit").hidden = !game.gameId;
   $("score").textContent = game.score;
   $("lives").innerHTML = Array.from({ length: MAX_LIVES }, (_, i) =>
     `<span class="${i < game.lives ? "" : "lost"}">♥</span>`).join("");
-  $("lives").setAttribute("aria-label", `${game.lives} vies restantes`);
+  $("lives").setAttribute("aria-label", `${game.lives} lives left`);
 }
 
 // ---------------------------------------------------------------------------
 // Déroulé d'un cas
 // ---------------------------------------------------------------------------
 const INTROS = [
-  "Bonjour docteur... Je ne me sens vraiment pas bien.",
-  "Docteur, merci de me recevoir. Ça ne va pas du tout.",
-  "Bonjour. Je viens parce que plusieurs choses m'inquiètent.",
+  "Hello doctor... I really don't feel well.",
+  "Doctor, thank you for seeing me. Something is definitely wrong.",
+  "Hello. I came in because a few things are worrying me.",
 ];
-const LEADS = ["J'ai remarqué : ", "Il y a aussi : ", "Et puis : ", "Ah, et aussi : ", "Sans oublier : "];
+const LEADS = ["I've noticed: ", "There's also: ", "And then: ", "Oh, and also: ", "Not to mention: "];
 
 async function startCase() {
   game.mode = "loading";
   $("stamp").hidden = true;
-  $("dialogue-body").innerHTML = '<p class="line">Le patient suivant arrive...</p>';
+  $("dialogue-body").innerHTML = '<p class="line">The next patient is coming in...</p>';
   let data;
   try {
     data = await api.getCase(game.gameId);
@@ -154,9 +154,9 @@ async function startCase() {
     if (err.status === 409) return gameOver(); // partie déjà terminée côté serveur
     if (err.status === 401) return sessionExpired();
     showCard({
-      title: "Connexion impossible",
-      text: `Le cas n'a pas pu être chargé. ${err.message}`,
-      buttons: [{ label: "Réessayer", onClick: startCase }, { label: "Menu", onClick: showMenu, secondary: true }],
+      title: "Connection failed",
+      text: `The case could not be loaded. ${err.message}`,
+      buttons: [{ label: "Try again", onClick: startCase }, { label: "Menu", onClick: showMenu, secondary: true }],
     });
     return;
   }
@@ -165,7 +165,7 @@ async function startCase() {
   game.look = randomLook();
   drawPatient(game.look, "worried");
 
-  const name = `Patient n°${String(game.caseCount).padStart(3, "0")}`;
+  const name = `Patient #${String(game.caseCount).padStart(3, "0")}`;
   $("patient-name").textContent = name;
   $("symptoms").replaceChildren();
   $("clipboard").hidden = false;
@@ -192,11 +192,11 @@ function addSymptom(symptom) {
 /** answer : fourni par le serveur uniquement pour une partie en mode admin. */
 function showChoices(choices, answer) {
   game.mode = "choose";
-  $("speaker").textContent = "Vous";
+  $("speaker").textContent = "You";
   const body = $("dialogue-body");
   // tabindex=-1 : le focus va sur la question et non sur un bouton, sinon un
   // appui sur Espace (pour passer le dialogue) validerait un choix par erreur.
-  body.innerHTML = '<p class="question" tabindex="-1">Quel est votre diagnostic ?</p><div class="choices"></div>';
+  body.innerHTML = '<p class="question" tabindex="-1">What is your diagnosis?</p><div class="choices"></div>';
   const grid = body.querySelector(".choices");
   choices.forEach((disease, i) => {
     const button = document.createElement("button");
@@ -206,7 +206,7 @@ function showChoices(choices, answer) {
     button.append(capitalize(disease));
     if (answer && disease === answer) {
       button.classList.add("is-answer");
-      button.title = "Bonne réponse (mode admin)";
+      button.title = "Correct answer (admin mode)";
     }
     button.addEventListener("click", () => submitAnswer(disease));
     grid.append(button);
@@ -224,7 +224,7 @@ async function submitAnswer(disease) {
     if (err.status === 401) return sessionExpired();
     if (err.status === 404 || err.status === 409) return gameOver(); // cas expiré
     game.mode = "choose";
-    $("speaker").textContent = "Réponse non envoyée, réessayez";
+    $("speaker").textContent = "Answer not sent, please try again";
     return;
   }
   // Score et vies : valeurs du serveur, pas de calcul local
@@ -234,7 +234,7 @@ async function submitAnswer(disease) {
   showResult(disease, result);
 }
 
-function showResult(chosen, { correct, correct_answer, points, feedback, explanation }) {
+function showResult(chosen, { correct, correct_answer, points, feedback, explanation, sources = [] }) {
   game.mode = "result";
   document.querySelectorAll(".choice").forEach((button) => {
     button.disabled = true;
@@ -244,7 +244,7 @@ function showResult(chosen, { correct, correct_answer, points, feedback, explana
 
   drawPatient(game.look, correct ? "happy" : "sad");
   const stamp = $("stamp");
-  stamp.textContent = correct ? "Bon diagnostic" : "Raté";
+  stamp.textContent = correct ? "Correct" : "Missed";
   stamp.className = `stamp ${correct ? "ok" : "ko"}`;
   stamp.hidden = false;
 
@@ -267,13 +267,29 @@ function showResult(chosen, { correct, correct_answer, points, feedback, explana
           <p class="verdict ${correct ? "ok" : "ko"}"></p>
           <p class="feedback"></p>
           <ul class="factors"></ul>
+          <p class="sources"></p>
         </div>
         <button class="action"></button>
       </div>`;
     body.querySelector(".verdict").textContent = correct
-      ? `Exact : ${capitalize(correct_answer)}, +${points} points`
-      : `C'était : ${capitalize(correct_answer)}`;
+      ? `Correct: ${capitalize(correct_answer)}, +${points} points`
+      : `It was: ${capitalize(correct_answer)}`;
     body.querySelector(".feedback").textContent = feedback || "";
+    // Liens vers les fiches MedlinePlus (et mention obligatoire de la source)
+    const sourcesEl = body.querySelector(".sources");
+    if (sources.length) {
+      sourcesEl.append("Learn more: ");
+      sources.forEach((s, i) => {
+        const a = document.createElement("a");
+        a.href = s.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = s.topic;
+        if (i) sourcesEl.append(" · ");
+        sourcesEl.append(a);
+      });
+      sourcesEl.append(" (source: MedlinePlus.gov)");
+    }
     const list = body.querySelector(".factors");
     explanation.factors.forEach((f) => {
       const li = document.createElement("li");
@@ -282,19 +298,19 @@ function showResult(chosen, { correct, correct_answer, points, feedback, explana
       li.querySelector(".name").prepend(capitalize(f.symptom));
       // Naive Bayes : fréquences réelles du dataset ; sinon libellé générique
       li.querySelector("small").textContent = "freq_disease" in f && explanation.versus
-        ? `Chez ${Math.round(f.freq_disease * 100)} % des cas de ${explanation.disease}, ` +
-          `${Math.round(f.freq_versus * 100)} % de ${explanation.versus}`
-        : `${f.present ? "Présent" : "Absent"}, ${f.direction === "pour" ? "oriente vers" : "éloigne de"} ce diagnostic`;
+        ? `In ${Math.round(f.freq_disease * 100)}% of ${explanation.disease} cases, ` +
+          `${Math.round(f.freq_versus * 100)}% of ${explanation.versus} cases`
+        : `${f.present ? "Present" : "Absent"}, ${f.direction === "pour" ? "points towards" : "points away from"} this diagnosis`;
       li.querySelector(".bar span").style.width =
         `${Math.round((Math.abs(f.contribution) / maxWeight) * 100)}%`;
       list.append(li);
     });
     const button = body.querySelector(".action");
     if (game.lives > 0) {
-      button.textContent = "Patient suivant";
+      button.textContent = "Next patient";
       button.addEventListener("click", startCase);
     } else {
-      button.textContent = "Voir le bilan";
+      button.textContent = "See results";
       button.addEventListener("click", gameOver);
     }
     button.focus();
@@ -354,9 +370,9 @@ async function findSavedGame() {
 }
 
 const savedSummary = (saved) =>
-  `Partie en cours : ${saved.score} point${saved.score > 1 ? "s" : ""}, `
-  + `${saved.lives} vie${saved.lives > 1 ? "s" : ""}, ${saved.cases} patient${saved.cases > 1 ? "s" : ""} vu${saved.cases > 1 ? "s" : ""}`
-  + `${saved.admin_mode ? " (mode admin)" : ""}.`;
+  `Game in progress: ${saved.score} point${saved.score === 1 ? "" : "s"}, `
+  + `${saved.lives} ${saved.lives === 1 ? "life" : "lives"}, ${saved.cases} patient${saved.cases === 1 ? "" : "s"} seen`
+  + `${saved.admin_mode ? " (admin mode)" : ""}.`;
 
 async function showMenu() {
   resetScene();
@@ -366,7 +382,7 @@ async function showMenu() {
   const user = api.user();
   if (!user) player.isAdmin = false;
   const token = (showMenu.token = (showMenu.token || 0) + 1);
-  showCard({ title: user ? `Bienvenue, Dr ${user}` : "Bienvenue au cabinet, docteur", text: "Chargement..." });
+  showCard({ title: user ? `Welcome, Dr ${user}` : "Welcome to the practice, doctor", text: "Loading..." });
 
   let me = null;
   let saved = null;
@@ -380,34 +396,34 @@ async function showMenu() {
 
   const buttons = [];
   if (saved) {
-    buttons.push({ label: "Reprendre la partie", onClick: () => resumeGame(saved) });
+    buttons.push({ label: "Resume game", onClick: () => resumeGame(saved) });
     // Nouvelle partie : le serveur termine l'ancienne et enregistre son score
-    buttons.push({ label: "Nouvelle partie", onClick: newGame, secondary: true });
+    buttons.push({ label: "New game", onClick: newGame, secondary: true });
   } else {
-    buttons.push({ label: user ? "Ouvrir le cabinet" : "Jouer en invité", onClick: newGame, secondary: !user });
+    buttons.push({ label: user ? "Open the practice" : "Play as guest", onClick: newGame, secondary: !user });
   }
   if (!user) {
     buttons.unshift(
-      { label: "Se connecter", onClick: () => showAuthForm("login") },
-      { label: "Créer un compte", onClick: () => showAuthForm("register") },
+      { label: "Log in", onClick: () => showAuthForm("login") },
+      { label: "Create an account", onClick: () => showAuthForm("register") },
     );
   }
-  buttons.push({ label: "Classement", onClick: () => showLeaderboard(), secondary: true });
-  if (user) buttons.push({ label: "Se déconnecter", onClick: logout, secondary: true });
+  buttons.push({ label: "Leaderboard", onClick: () => showLeaderboard(), secondary: true });
+  if (user) buttons.push({ label: "Log out", onClick: logout, secondary: true });
 
   let text;
   if (saved) text = savedSummary(saved);
   else if (!user) {
-    text = "Écoutez chaque patient, notez ses symptômes et posez le bon diagnostic parmi "
-      + "quatre propositions. Trois erreurs et la partie est terminée. "
-      + "Connectez-vous pour enregistrer vos scores et entrer au classement.";
+    text = "Listen to each patient, note their symptoms and pick the right diagnosis out of "
+      + "four options. Three mistakes and the game is over. "
+      + "Log in to save your scores and enter the leaderboard.";
   } else if (me?.games_played) {
-    text = `Record : ${me.best_score} points · ${me.games_played} partie${me.games_played > 1 ? "s" : ""} · `
-      + `${Math.round(me.accuracy * 100)} % de bons diagnostics`;
-  } else text = "Votre première partie vous attend. Bonne chance !";
+    text = `Best: ${me.best_score} points · ${me.games_played} game${me.games_played === 1 ? "" : "s"} · `
+      + `${Math.round(me.accuracy * 100)}% correct diagnoses`;
+  } else text = "Your first game awaits. Good luck!";
 
   const body = showCard({
-    title: user ? `Bienvenue, Dr ${user}` : "Bienvenue au cabinet, docteur",
+    title: user ? `Welcome, Dr ${user}` : "Welcome to the practice, doctor",
     text,
     buttons,
   });
@@ -442,10 +458,10 @@ function sessionExpired() {
   resetScene();
   renderHud();
   showCard({
-    title: "Session expirée",
-    text: "Reconnectez-vous pour continuer à enregistrer vos scores.",
+    title: "Session expired",
+    text: "Log in again to keep saving your scores.",
     buttons: [
-      { label: "Se connecter", onClick: () => showAuthForm("login") },
+      { label: "Log in", onClick: () => showAuthForm("login") },
       { label: "Menu", onClick: showMenu, secondary: true },
     ],
   });
@@ -457,11 +473,11 @@ function showAuthForm(mode) {
   form.className = "auth-form";
   form.noValidate = false;
   form.innerHTML = `
-    <label>Pseudo
+    <label>Username
       <input name="username" required minlength="3" maxlength="20"
         pattern="[A-Za-z0-9_\\-]{3,20}" autocomplete="username" spellcheck="false">
     </label>
-    <label>Mot de passe
+    <label>Password
       <input name="password" type="password" required minlength="${register ? 8 : 1}"
         maxlength="128" autocomplete="${register ? "new-password" : "current-password"}">
     </label>
@@ -469,16 +485,16 @@ function showAuthForm(mode) {
     <p class="form-error" role="alert"></p>
     <div class="card-buttons">
       <button type="submit" class="action"></button>
-      <button type="button" class="action secondary" data-back>Retour</button>
+      <button type="button" class="action secondary" data-back>Back</button>
     </div>
     <button type="button" class="link" data-switch></button>`;
   form.querySelector(".hint").textContent = register
-    ? "Pseudo : 3 à 20 caractères (lettres, chiffres, - ou _). Mot de passe : 8 caractères minimum."
+    ? "Username: 3 to 20 characters (letters, digits, - or _). Password: at least 8 characters."
     : "";
-  form.querySelector("[type=submit]").textContent = register ? "Créer mon compte" : "Se connecter";
+  form.querySelector("[type=submit]").textContent = register ? "Create my account" : "Log in";
   form.querySelector("[data-switch]").textContent = register
-    ? "Déjà un compte ? Se connecter"
-    : "Pas encore de compte ? En créer un";
+    ? "Already have an account? Log in"
+    : "No account yet? Create one";
   form.querySelector("[data-back]").addEventListener("click", showMenu);
   form.querySelector("[data-switch]").addEventListener("click", () =>
     showAuthForm(register ? "login" : "register"));
@@ -496,13 +512,13 @@ function showAuthForm(mode) {
       showMenu();
     } catch (err) {
       error.textContent = err.status === 422
-        ? "Pseudo ou mot de passe au mauvais format."
+        ? "Username or password has an invalid format."
         : err.message;
       submit.disabled = false;
     }
   });
 
-  showCard({ title: register ? "Créer un compte" : "Connexion", content: form });
+  showCard({ title: register ? "Create an account" : "Log in", content: form });
   form.username.focus();
 }
 
@@ -514,9 +530,9 @@ async function newGame() {
   } catch (err) {
     if (err.status === 401) return sessionExpired();
     showCard({
-      title: "Connexion impossible",
-      text: `La partie n'a pas pu commencer. ${err.message}`,
-      buttons: [{ label: "Réessayer", onClick: newGame }, { label: "Menu", onClick: showMenu, secondary: true }],
+      title: "Connection failed",
+      text: `The game could not start. ${err.message}`,
+      buttons: [{ label: "Try again", onClick: newGame }, { label: "Menu", onClick: showMenu, secondary: true }],
     });
     return;
   }
@@ -535,29 +551,29 @@ function gameOver() {
   $("patient").innerHTML = "";
   const cases = game.caseCount;
   const user = api.user();
-  const summary = `Vous avez examiné ${cases} patient${cases > 1 ? "s" : ""} et marqué ${game.score} points.`;
+  const summary = `You examined ${cases} patient${cases === 1 ? "" : "s"} and scored ${game.score} points.`;
   const buttons = [
-    { label: "Rejouer", onClick: newGame },
-    { label: "Classement", onClick: () => showLeaderboard(gameOver), secondary: true },
+    { label: "Play again", onClick: newGame },
+    { label: "Leaderboard", onClick: () => showLeaderboard(gameOver), secondary: true },
     { label: "Menu", onClick: showMenu, secondary: true },
   ];
-  if (!user) buttons.splice(1, 0, { label: "Créer un compte", onClick: () => showAuthForm("register") });
+  if (!user) buttons.splice(1, 0, { label: "Create an account", onClick: () => showAuthForm("register") });
   showCard({
-    title: "Fin de la partie",
+    title: "Game over",
     text: game.adminMode
-      ? `${summary} Partie en mode admin : non comptée.`
+      ? `${summary} Admin mode game: not counted.`
       : user
-        ? `${summary} Score enregistré au classement.`
-        : `${summary} En invité, ce score n'est pas enregistré.`,
+        ? `${summary} Score saved to the leaderboard.`
+        : `${summary} As a guest, this score is not saved.`,
     buttons,
   });
 }
 
 async function showLeaderboard(back = showMenu) {
   const body = showCard({
-    title: "Classement",
-    text: "Chargement...",
-    buttons: [{ label: "Retour", onClick: back }],
+    title: "Leaderboard",
+    text: "Loading...",
+    buttons: [{ label: "Back", onClick: back }],
   });
   let rows;
   try {
@@ -569,14 +585,14 @@ async function showLeaderboard(back = showMenu) {
   const text = body.querySelector(".card-text");
   if (!text) return;
   if (!rows.length) {
-    text.textContent = "Aucun score pour l'instant : soyez le premier !";
+    text.textContent = "No scores yet: be the first!";
     return;
   }
-  text.textContent = "Meilleur score de chaque médecin.";
+  text.textContent = "Best score of each doctor.";
   const user = api.user();
   const table = document.createElement("table");
   table.className = "board";
-  table.innerHTML = "<thead><tr><th>#</th><th>Médecin</th><th>Points</th><th>Patients</th></tr></thead><tbody></tbody>";
+  table.innerHTML = "<thead><tr><th>#</th><th>Doctor</th><th>Points</th><th>Patients</th></tr></thead><tbody></tbody>";
   rows.forEach((row) => {
     const tr = document.createElement("tr");
     if (user && row.username.toLowerCase() === user.toLowerCase()) tr.className = "me";
@@ -607,7 +623,7 @@ function addAdminControls(body) {
 
   const label = document.createElement("label");
   label.className = "admin-toggle";
-  label.innerHTML = '<input type="checkbox"> <span>Mode admin : réponses visibles, partie non comptée</span>';
+  label.innerHTML = '<input type="checkbox"> <span>Admin mode: answers visible, game not counted</span>';
   const box = label.querySelector("input");
   box.checked = player.wantsAdminMode;
   box.addEventListener("change", () => { player.wantsAdminMode = box.checked; });
@@ -615,8 +631,8 @@ function addAdminControls(body) {
 }
 
 const formatDate = (value) => new Date(typeof value === "number" ? value * 1000 : value)
-  .toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
-const percent = (value) => `${Math.round(value * 100)} %`;
+  .toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
+const percent = (value) => `${Math.round(value * 100)}%`;
 
 /** Tableau HTML : columns = [{ label, value(row), className }] ; texte échappé. */
 function buildTable(rows, columns) {
@@ -656,7 +672,7 @@ function dangerButton(label, onConfirm) {
   button.addEventListener("click", async () => {
     if (!button.classList.contains("armed")) {
       button.classList.add("armed");
-      button.textContent = "Confirmer ?";
+      button.textContent = "Confirm?";
       timer = setTimeout(() => {
         button.classList.remove("armed");
         button.textContent = label;
@@ -689,46 +705,46 @@ const ADMIN_TABS = {
     const rows = await api.admin.players();
     const me = api.user()?.toLowerCase();
     container.append(buildTable(rows, [
-      { label: "Joueur", value: (r) => (r.is_admin ? `${r.username} (admin)` : r.username) },
-      { label: "Inscrit le", value: (r) => formatDate(r.created) },
-      { label: "Parties", value: (r) => r.games_played, className: "num" },
-      { label: "Record", value: (r) => r.best_score, className: "num" },
-      { label: "Bons diagnostics", value: (r) => (r.total_cases ? percent(r.accuracy) : "—"), className: "num" },
+      { label: "Player", value: (r) => (r.is_admin ? `${r.username} (admin)` : r.username) },
+      { label: "Joined", value: (r) => formatDate(r.created) },
+      { label: "Games", value: (r) => r.games_played, className: "num" },
+      { label: "Best", value: (r) => r.best_score, className: "num" },
+      { label: "Correct diagnoses", value: (r) => (r.total_cases ? percent(r.accuracy) : "—"), className: "num" },
       {
         label: "",
-        value: (r) => (r.username.toLowerCase() === me ? "" : dangerButton("Supprimer", async () => {
+        value: (r) => (r.username.toLowerCase() === me ? "" : dangerButton("Delete", async () => {
           await api.admin.deletePlayer(r.username);
-          renderAdminTab("players", `Compte « ${r.username} » supprimé, ses scores sont retirés du classement.`);
+          renderAdminTab("players", `Account "${r.username}" deleted, its scores were removed from the leaderboard.`);
         })),
       },
     ]));
-    if (!rows.length) adminMessage("Aucun joueur inscrit.");
+    if (!rows.length) adminMessage("No registered players.");
   },
 
   async scores(container) {
     const rows = await api.admin.scores();
     const tools = document.createElement("div");
     tools.className = "admin-tools";
-    tools.append(dangerButton("Remettre le classement à zéro", async () => {
+    tools.append(dangerButton("Reset the leaderboard", async () => {
       const { deleted } = await api.admin.resetScores();
-      renderAdminTab("scores", `${deleted} score${deleted > 1 ? "s" : ""} supprimé${deleted > 1 ? "s" : ""}.`);
+      renderAdminTab("scores", `${deleted} score${deleted === 1 ? "" : "s"} deleted.`);
     }));
     container.append(tools);
     container.append(buildTable(rows, [
-      { label: "Joueur", value: (r) => r.username },
+      { label: "Player", value: (r) => r.username },
       { label: "Points", value: (r) => r.score, className: "num" },
       { label: "Patients", value: (r) => r.cases, className: "num" },
-      { label: "Bons", value: (r) => r.correct, className: "num" },
+      { label: "Correct", value: (r) => r.correct, className: "num" },
       { label: "Date", value: (r) => formatDate(r.finished_at) },
       {
         label: "",
-        value: (r) => dangerButton("Supprimer", async () => {
+        value: (r) => dangerButton("Delete", async () => {
           await api.admin.deleteScore(r.game_id);
-          renderAdminTab("scores", "Score supprimé.");
+          renderAdminTab("scores", "Score deleted.");
         }),
       },
     ]));
-    if (!rows.length) adminMessage("Le classement est vide.");
+    if (!rows.length) adminMessage("The leaderboard is empty.");
   },
 
   async stats(container) {
@@ -737,10 +753,10 @@ const ADMIN_TABS = {
     const tiles = document.createElement("div");
     tiles.className = "admin-tiles";
     [
-      ["Joueurs", stats.players],
-      ["Parties", stats.games],
-      ["Réponses", stats.answers],
-      ["Bons diagnostics", stats.answers ? percent(stats.accuracy) : "—"],
+      ["Players", stats.players],
+      ["Games", stats.games],
+      ["Answers", stats.answers],
+      ["Correct diagnoses", stats.answers ? percent(stats.accuracy) : "—"],
     ].forEach(([label, value]) => {
       const tile = document.createElement("div");
       tile.innerHTML = "<strong></strong><span></span>";
@@ -752,31 +768,31 @@ const ADMIN_TABS = {
     const tools = document.createElement("div");
     tools.className = "admin-tools";
     const filter = document.createElement("label");
-    filter.innerHTML = 'Maladies présentées au moins <select><option>1</option><option>3</option><option>5</option><option>10</option></select> fois';
+    filter.innerHTML = 'Diseases shown at least <select><option>1</option><option>3</option><option>5</option><option>10</option></select> times';
     const select = filter.querySelector("select");
     select.value = String(minShown);
     select.addEventListener("change", () => {
       container.dataset.minShown = select.value;
       renderAdminTab("stats", "", select.value);
     });
-    tools.append(filter, dangerButton("Remettre les statistiques à zéro", async () => {
+    tools.append(filter, dangerButton("Reset statistics", async () => {
       await api.admin.resetStats();
-      renderAdminTab("stats", "Statistiques remises à zéro.");
+      renderAdminTab("stats", "Statistics reset.");
     }));
 
     const note = document.createElement("p");
     note.className = "admin-note";
-    note.textContent = "Maladies les plus ratées par les joueurs (parties en mode admin exclues).";
+    note.textContent = "Diseases players miss most often (admin mode games excluded).";
     container.append(tiles, tools, note, buildTable(stats.diseases, [
-      { label: "Maladie", value: (r) => capitalize(r.disease) },
-      { label: "Présentée", value: (r) => r.shown, className: "num" },
-      { label: "Ratée", value: (r) => percent(r.error_rate), className: "num" },
+      { label: "Disease", value: (r) => capitalize(r.disease) },
+      { label: "Shown", value: (r) => r.shown, className: "num" },
+      { label: "Missed", value: (r) => percent(r.error_rate), className: "num" },
       {
-        label: "Souvent confondue avec",
+        label: "Often confused with",
         value: (r) => (r.top_confusion ? `${capitalize(r.top_confusion)} (${r.top_confusion_count}×)` : "—"),
       },
     ]));
-    if (!stats.diseases.length) adminMessage("Pas encore de réponses enregistrées.");
+    if (!stats.diseases.length) adminMessage("No answers recorded yet.");
   },
 };
 
@@ -785,16 +801,16 @@ async function renderAdminTab(tab, message = "", minShown = null) {
     button.setAttribute("aria-selected", String(button.dataset.tab === tab)));
   const body = $("admin-body");
   const previousMin = body.dataset.minShown;
-  body.innerHTML = '<p class="admin-message" role="status">Chargement...</p>';
+  body.innerHTML = '<p class="admin-message" role="status">Loading...</p>';
   body.dataset.minShown = minShown ?? (tab === "stats" ? previousMin || 1 : 1);
   try {
     await ADMIN_TABS[tab](body);
     const status = body.querySelector(".admin-message");
     if (message) adminMessage(message);
-    else if (status.textContent === "Chargement...") adminMessage("");
+    else if (status.textContent === "Loading...") adminMessage("");
   } catch (err) {
     if (err.status === 401) { closeAdmin(); return sessionExpired(); }
-    adminMessage(err.status === 403 ? "Accès réservé aux administrateurs." : err.message, true);
+    adminMessage(err.status === 403 ? "Administrators only." : err.message, true);
   }
 }
 

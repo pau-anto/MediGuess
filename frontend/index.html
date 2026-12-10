@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -55,11 +55,11 @@
     <!-- ===== HUD ===== -->
     <header class="hud">
       <h1 class="logo">MediGuess</h1>
-      <button type="button" class="quit" id="quit" hidden>Sauvegarder et quitter</button>
+      <button type="button" class="quit" id="quit" hidden>Save and quit</button>
       <div class="hud-stats">
-        <span class="admin-badge" id="admin-badge" hidden>Mode admin</span>
+        <span class="admin-badge" id="admin-badge" hidden>Admin mode</span>
         <span class="player" id="player"></span>
-        <span class="lives" id="lives" aria-label="Vies"></span>
+        <span class="lives" id="lives" aria-label="Lives"></span>
         <span class="score">Score <strong id="score">0</strong></span>
       </div>
     </header>
@@ -83,11 +83,11 @@
       <header class="admin-head">
         <h2 id="admin-title">Administration</h2>
         <nav class="tabs" role="tablist">
-          <button type="button" role="tab" data-tab="players">Joueurs</button>
-          <button type="button" role="tab" data-tab="scores">Classement</button>
-          <button type="button" role="tab" data-tab="stats">Maladies</button>
+          <button type="button" role="tab" data-tab="players">Players</button>
+          <button type="button" role="tab" data-tab="scores">Leaderboard</button>
+          <button type="button" role="tab" data-tab="stats">Diseases</button>
         </nav>
-        <button type="button" class="action secondary" id="admin-close">Fermer</button>
+        <button type="button" class="action secondary" id="admin-close">Close</button>
       </header>
       <div class="admin-body" id="admin-body"></div>
     </section>

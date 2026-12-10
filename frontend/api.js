@@ -68,13 +68,13 @@ async function request(path, options = {}) {
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
   } catch {
-    throw new ApiError(0, "Serveur injoignable. Vérifiez votre connexion.");
+    throw new ApiError(0, "Server unreachable. Check your connection.");
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     // FastAPI : detail = texte, ou liste d'erreurs de validation (422)
     const detail = Array.isArray(data.detail) ? null : data.detail;
-    throw new ApiError(response.status, detail || `Erreur ${response.status}.`);
+    throw new ApiError(response.status, detail || `Error ${response.status}.`);
   }
   return data;
 }
@@ -153,13 +153,13 @@ const mock = {
       correct_answer: item.answer,
       points: correct ? 10 : 0,
       feedback: correct
-        ? `Bien vu : ${item.factors[0].symptom} était l'indice le plus parlant.`
-        : `L'indice le plus parlant était : ${item.factors[0].symptom}.`,
+        ? `Well spotted: ${item.factors[0].symptom} was the most telling clue.`
+        : `The most telling clue was: ${item.factors[0].symptom}.`,
       explanation: { disease: item.answer, factors: item.factors },
       game: { ...game },
     });
   },
-  unavailable: () => Promise.reject(new ApiError(0, "Comptes indisponibles en mode démo (USE_MOCK).")),
+  unavailable: () => Promise.reject(new ApiError(0, "Accounts are unavailable in demo mode (USE_MOCK).")),
 };
 
 // ---------------------------------------------------------------------------

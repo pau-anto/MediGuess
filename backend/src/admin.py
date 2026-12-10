@@ -27,7 +27,7 @@ class AdminService:
 
     def delete_player(self, username, by_admin):
         if username.lower() == by_admin.lower():
-            raise Forbidden("Un admin ne peut pas supprimer son propre compte.")
+            raise Forbidden("An admin cannot delete their own account.")
         if self.store.pop("users", username.lower()) is None:
             return False
         # Ses scores sortent du classement. Ses anciennes parties restent

@@ -21,6 +21,7 @@ Usage (depuis la racine du repo) :
 import argparse
 import json
 import platform
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -63,6 +64,15 @@ def load_data(path=DATA_PATH, sample_frac=None, only_covered=True):
     header = pd.read_csv(path, nrows=0).columns
     dtypes = {col: np.uint8 for col in header if col != TARGET_COLUMN}
     df = pd.read_csv(path, dtype=dtypes)
+
+    # Le CSV Kaggle contient 2 colonnes « regurgitation » : pandas renomme la
+    # 2e en « regurgitation.1 », qui s'afficherait telle quelle dans le jeu.
+    # Même symptôme -> on fusionne (présent si présent dans l'une ou l'autre).
+    for col in [c for c in df.columns if re.fullmatch(r".+\.\d+", c)]:
+        base = col.rsplit(".", 1)[0]
+        if base in df.columns:
+            df[base] = df[base] | df[col]
+            df = df.drop(columns=col)
 
     if only_covered:
         covered = load_covered_diseases()

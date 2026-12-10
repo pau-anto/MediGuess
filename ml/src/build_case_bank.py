@@ -21,6 +21,7 @@ import random
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ml.src.build_disease_sheets import SHEETS_PATH
 from ml.src.explain import CaseExplainer
 from ml.src.train import MODEL_DIR, ARTIFACT_NAME, REPO_ROOT, load_artifact, load_data
 
@@ -69,8 +70,19 @@ def draw_cases(features, target, n_cases, rng):
     return drawn
 
 
-def build_bank(explainer, features, target, n_cases, seed=42):
+def load_sources(path=SHEETS_PATH):
+    """maladie -> {fiche, lien} MedlinePlus (lien « En savoir plus » du jeu,
+    qui sert aussi à citer la source). Vide si les fiches n'existent pas."""
+    if not Path(path).is_file():
+        return {}
+    with open(path, encoding="utf-8") as f:
+        sheets = json.load(f)["sheets"]
+    return {d: {"topic": s["topic"], "url": s["url"]} for d, s in sheets.items()}
+
+
+def build_bank(explainer, features, target, n_cases, seed=42, sources=None):
     rng = random.Random(seed)
+    sources = load_sources() if sources is None else sources
     drawn = draw_cases(
         features.reset_index(drop=True), target.reset_index(drop=True), n_cases, rng
     )
@@ -95,6 +107,7 @@ def build_bank(explainer, features, target, n_cases, seed=42):
                 "choices": choices,
                 "explanation": explanations[wrong[0]],
                 "explanations": explanations,
+                "sources": {c: sources[c] for c in choices if c in sources},
             }
         )
         if i % 200 == 0:

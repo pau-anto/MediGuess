@@ -111,7 +111,7 @@ class GameEngine:
         if game is None:
             raise NotFound("Partie inconnue.")
         if game["username"] and game["username"] != username:
-            raise Forbidden("Cette partie appartient à un autre joueur.")
+            raise Forbidden("This game belongs to another player.")
         return game
 
     def get_game(self, game_id, username=None):
@@ -154,7 +154,7 @@ class GameEngine:
         if game_id:
             game = self._owned_game(game_id, username)
             if game["finished"]:
-                raise GameFinished("La partie est terminée.")
+                raise GameFinished("The game is over.")
             # Partie reprise avec un cas non répondu : on renvoie LE MÊME cas.
             # Sinon quitter/reprendre permettrait de passer un cas difficile.
             pending = game.get("pending_case") and self.store.get(
@@ -202,7 +202,7 @@ class GameEngine:
             not stored["game_id"] and stored["created"] < time.time() - CASE_TTL_SECONDS
         )
         if stored is None or expired:
-            raise NotFound("Cas inconnu, déjà joué ou expiré.")
+            raise NotFound("Unknown case, already played or expired.")
         case = self.cases[stored["bank_index"]]
         correct = answer == case["answer"]
         points = POINTS_CORRECT if correct else 0
@@ -211,17 +211,27 @@ class GameEngine:
         explanation = case["explanation"]
         if not correct:
             explanation = case.get("explanations", {}).get(answer, explanation)
+        # Texte rédigé par le LLM (pré-calculé par ml/llm/generate_feedback.py)
+        # s'il existe, sinon feedback calculé à partir des chiffres du modèle.
+        llm = case.get("llm_feedback", {}).get("correct" if correct else answer)
+        sources = case.get("sources", {})
         result = {
             "correct": correct,
             "correct_answer": case["answer"],
             "points": points,
-            "feedback": build_feedback(correct, explanation),
+            "feedback": llm or build_feedback(correct, explanation),
             "explanation": explanation,
+            # Fiches MedlinePlus : bonne réponse, puis choix du joueur si faux
+            "sources": [
+                {"disease": d, **sources[d]}
+                for d in dict.fromkeys([case["answer"], answer])
+                if d in sources
+            ],
         }
         if stored["game_id"]:
             game = self._owned_game(stored["game_id"], username)
             if game["finished"]:
-                raise GameFinished("La partie est terminée.")
+                raise GameFinished("The game is over.")
             if not game.get("admin_mode"):
                 self._record_disease(case["answer"], answer, correct)
             result["game"] = self._apply_to_game(game, correct, points)
@@ -320,19 +330,18 @@ def build_feedback(correct, explanation):
         if f["present"] and f["direction"] == "pour"
     ]
     if not supporting:
-        return "Aucun symptôme ne se détachait nettement sur ce cas."
+        return "No symptom stood out clearly in this case."
     clue = supporting[0]
     name = clue["symptom"]
     versus = explanation.get("versus")
     if versus and "freq_disease" in clue:
         facts = (
-            f"{name} : présent chez {clue['freq_disease']:.0%} des cas de "
-            f"{explanation['disease']}, contre {clue['freq_versus']:.0%} "
-            f"pour {versus}."
-        ).replace("%", " %")
+            f"{name}, present in {clue['freq_disease']:.0%} of {explanation['disease']} "
+            f"cases versus {clue['freq_versus']:.0%} of {versus} cases."
+        )
         if correct:
-            return f"Bien vu ! Indice décisif : {facts}"
-        return f"L'indice qui départageait : {facts}"
+            return f"Well spotted! The deciding clue was {facts}"
+        return f"The clue that made the difference was {facts}"
     if correct:
-        return f"Bien vu : {name} était l'indice le plus parlant."
-    return f"L'indice le plus parlant était : {name}."
+        return f"Well spotted: {name} was the most telling clue."
+    return f"The most telling clue was: {name}."

@@ -12,6 +12,10 @@ from ml.src.explain import CaseExplainer
 
 DISEASES = ["flu", "migraine", "asthma", "gastritis", "depression", "angina"]
 N_CASES = 60
+# Fiches MedlinePlus factices (une par maladie)
+SOURCES = {
+    d: {"topic": d.title(), "url": f"https://medlineplus.gov/{d}.html"} for d in DISEASES
+}
 
 
 def make_training_data():
@@ -32,7 +36,7 @@ def fixture_bank_path(tmp_path_factory):
     columns, features, target = make_training_data()
     model = BernoulliNB(alpha=0.01).fit(features, target)
     explainer = CaseExplainer({"model": model, "symptom_columns": columns})
-    cases = build_bank(explainer, features, target, n_cases=N_CASES)
+    cases = build_bank(explainer, features, target, n_cases=N_CASES, sources=SOURCES)
     return save_bank(cases, tmp_path_factory.mktemp("bank") / "bank.json", {})
 
 

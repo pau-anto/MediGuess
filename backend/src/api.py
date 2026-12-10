@@ -74,7 +74,7 @@ def optional_user(credentials: Credentials) -> Optional[str]:
 
 def required_user(username: Annotated[Optional[str], Depends(optional_user)]) -> str:
     if username is None:
-        raise HTTPException(status_code=401, detail="Connexion requise.")
+        raise HTTPException(status_code=401, detail="Login required.")
     return username
 
 
@@ -82,7 +82,7 @@ def required_admin(username: Annotated[str, Depends(required_user)]) -> str:
     # Relu dans la base à chaque requête : retirer le droit admin dans le
     # portail prend effet immédiatement, même avec un jeton encore valide.
     if not state["accounts"].is_admin(username):
-        raise HTTPException(status_code=403, detail="Réservé aux administrateurs.")
+        raise HTTPException(status_code=403, detail="Administrators only.")
     return username
 
 
@@ -168,7 +168,7 @@ def my_games(username: RequiredUser):
 def start_game(username: OptionalUser, body: Optional[GameRequest] = None):
     admin_mode = bool(body and body.admin_mode)
     if admin_mode and not state["accounts"].is_admin(username):
-        raise HTTPException(status_code=403, detail="Mode admin réservé aux admins.")
+        raise HTTPException(status_code=403, detail="Admin mode is for administrators only.")
     return state["engine"].start_game(username, admin_mode)
 
 
@@ -177,7 +177,7 @@ def current_game(username: RequiredUser):
     """Partie sauvegardée (non terminée) du joueur connecté."""
     game = state["engine"].current_game(username)
     if game is None:
-        raise HTTPException(status_code=404, detail="Aucune partie en cours.")
+        raise HTTPException(status_code=404, detail="No game in progress.")
     return game
 
 
@@ -222,7 +222,7 @@ def admin_delete_player(username: str, admin: AdminUser):
     except admin_mod.Forbidden as err:
         raise HTTPException(status_code=403, detail=err.args[0]) from err
     if not deleted:
-        raise HTTPException(status_code=404, detail="Joueur introuvable.")
+        raise HTTPException(status_code=404, detail="Player not found.")
     return {"deleted": username}
 
 
@@ -234,7 +234,7 @@ def admin_scores(_admin: AdminUser):
 @app.delete("/admin/scores/{game_id}")
 def admin_delete_score(game_id: str, _admin: AdminUser):
     if not state["admin"].delete_score(game_id):
-        raise HTTPException(status_code=404, detail="Score introuvable.")
+        raise HTTPException(status_code=404, detail="Score not found.")
     return {"deleted": game_id}
 
 

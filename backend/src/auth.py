@@ -55,7 +55,7 @@ class AccountService:
         try:
             payload = jwt.decode(token, self.secret, algorithms=["HS256"])
         except jwt.PyJWTError as err:
-            raise AuthError("Session expirée ou invalide.") from err
+            raise AuthError("Session expired or invalid.") from err
         return payload["sub"]
 
     # ------------------------------------------------------------------
@@ -78,22 +78,22 @@ class AccountService:
             # Clé en minuscules : « Nina » et « nina » sont le même compte.
             self.store.insert("users", username.lower(), user)
         except Conflict as err:
-            raise Conflict("Ce pseudo est déjà pris.") from err
+            raise Conflict("This username is already taken.") from err
         return self.create_token(username)
 
     def login(self, username, password):
         user = self.store.get("users", username.lower())
         if user is None:
             hash_password(password)  # même durée de réponse qu'un vrai compte
-            raise AuthError("Pseudo ou mot de passe incorrect.")
+            raise AuthError("Incorrect username or password.")
         if not verify_password(password, user["salt"], user["password_hash"]):
-            raise AuthError("Pseudo ou mot de passe incorrect.")
+            raise AuthError("Incorrect username or password.")
         return user["username"], self.create_token(user["username"])
 
     def profile(self, username):
         user = self.store.get("users", username.lower())
         if user is None:
-            raise AuthError("Compte introuvable.")
+            raise AuthError("Account not found.")
         return public_profile(user)
 
     def is_admin(self, username):

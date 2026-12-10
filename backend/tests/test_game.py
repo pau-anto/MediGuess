@@ -81,7 +81,46 @@ def test_feedback_quotes_dataset_frequencies():
         ],
     }
     text = build_feedback(False, explanation)
-    assert "hip stiffness" in text and "51 %" in text and "0 %" in text
+    assert "hip stiffness" in text and "51%" in text and "0%" in text
+
+
+def test_answer_returns_medlineplus_sources(engine):
+    case = engine.new_case()
+    good, wrong = answer_of(engine, case), wrong_of(engine, case)
+    result = engine.answer(case["case_id"], wrong)
+    assert [s["disease"] for s in result["sources"]] == [good, wrong]
+    assert all(s["url"].startswith("https://medlineplus.gov/") for s in result["sources"])
+
+
+def test_llm_feedback_is_used_when_present(engine):
+    case = engine.new_case()
+    wrong = wrong_of(engine, case)
+    bank_case = engine.cases[engine.store.get("cases", case["case_id"])["bank_index"]]
+    bank_case["llm_feedback"] = {wrong: "Texte du LLM."}
+    try:
+        assert engine.answer(case["case_id"], wrong)["feedback"] == "Texte du LLM."
+    finally:
+        del bank_case["llm_feedback"]
+
+
+def test_rag_prompt_and_generation_loop(bank_path):
+    from ml.llm.generate_feedback import SheetRetriever, run  # pylint: disable=C0415
+
+    with open(bank_path, encoding="utf-8") as f:
+        bank = json.load(f)
+    bank["cases"] = bank["cases"][:2]
+    sheets = {
+        d: {"topic": d.title(), "level": "précise",
+            "summary": f"{d} is a condition.\nWhat causes {d}?\nMany things."}
+        for d in ("flu", "migraine", "asthma", "gastritis", "depression", "angina")
+    }
+    prompts = []
+    done = run(bank, SheetRetriever(sheets), lambda p: prompts.append(p) or "OK")
+    assert done == 2 and len(prompts) == 8  # 4 réponses possibles par cas
+    case = bank["cases"][0]
+    assert set(case["llm_feedback"]) == {"correct", *case["explanations"]}
+    assert f"{case['answer']} is a condition." in prompts[0]  # passage récupéré
+    assert run(bank, SheetRetriever(sheets), lambda p: "X") == 0  # reprise
 
 
 def test_random_forest_is_still_explainable(rf_explainer):

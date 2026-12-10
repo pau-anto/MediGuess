@@ -144,6 +144,8 @@ button:focus-visible { outline: 4px solid var(--yellow); outline-offset: 3px; }
 .verdict.ok { color: var(--ok); }
 .verdict.ko { color: var(--ko); }
 .feedback { margin: 0.2rem 0 0.7rem; color: var(--muted); }
+.sources { margin: 0.7rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.sources a { color: inherit; font-weight: 600; }
 .factors { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
 .factors li { display: grid; grid-template-columns: 19rem minmax(6rem, 16rem); gap: 1rem; align-items: center; }
 .factors .name { font-weight: 600; }
