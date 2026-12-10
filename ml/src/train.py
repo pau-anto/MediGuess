@@ -34,6 +34,8 @@ from sklearn.metrics import accuracy_score, top_k_accuracy_score
 from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import BernoulliNB
 
+from ml.src.build_disease_sheets import load_covered_diseases
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = REPO_ROOT / "data" / "cleaned_dataset.csv"
 MODEL_DIR = REPO_ROOT / "models"
@@ -46,9 +48,13 @@ RANDOM_STATE = 42
 TOP_K = 4  # nombre de choix proposés au joueur
 
 
-def load_data(path=DATA_PATH, sample_frac=None):
+def load_data(path=DATA_PATH, sample_frac=None, only_covered=True):
     """Charge le dataset nettoyé. Les symptômes sont en uint8 (0/1)
-    pour diviser la RAM par 8 par rapport à l'int64 par défaut."""
+    pour diviser la RAM par 8 par rapport à l'int64 par défaut.
+
+    only_covered : ne garde que les maladies qui ont une fiche MedlinePlus
+    (data/disease_sheets.json, voir build_disease_sheets.py), pour que
+    toute maladie du jeu ait une fiche pour le feedback."""
     if not Path(path).is_file():
         raise FileNotFoundError(
             f"Fichier introuvable : {path}\n"
@@ -57,6 +63,16 @@ def load_data(path=DATA_PATH, sample_frac=None):
     header = pd.read_csv(path, nrows=0).columns
     dtypes = {col: np.uint8 for col in header if col != TARGET_COLUMN}
     df = pd.read_csv(path, dtype=dtypes)
+
+    if only_covered:
+        covered = load_covered_diseases()
+        if covered is None:
+            print("Attention : data/disease_sheets.json absent -> toutes les maladies.")
+        else:
+            df = df[df[TARGET_COLUMN].isin(covered)]
+            # Symptômes qui n'apparaissent plus chez aucune maladie gardée
+            empty = [c for c in df.columns if c != TARGET_COLUMN and not df[c].any()]
+            df = df.drop(columns=empty)
 
     if sample_frac:
         # Échantillon stratifié : chaque maladie garde au moins 2 exemples
