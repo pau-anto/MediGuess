@@ -115,12 +115,23 @@ def test_rag_prompt_and_generation_loop(bank_path):
         for d in ("flu", "migraine", "asthma", "gastritis", "depression", "angina")
     }
     prompts = []
-    done = run(bank, SheetRetriever(sheets), lambda p: prompts.append(p) or "OK")
+    done = run(bank, SheetRetriever(sheets), lambda p, seed: prompts.append(p) or "OK.")
     assert done == 2 and len(prompts) == 8  # 4 réponses possibles par cas
     case = bank["cases"][0]
     assert set(case["llm_feedback"]) == {"correct", *case["explanations"]}
+    assert case["llm_feedback"]["correct"] == f"Correct, it was {case['answer']}! OK."
     assert f"{case['answer']} is a condition." in prompts[0]  # passage récupéré
-    assert run(bank, SheetRetriever(sheets), lambda p: "X") == 0  # reprise
+    assert run(bank, SheetRetriever(sheets), lambda p, seed: "X") == 0  # reprise
+
+
+def test_generated_text_is_checked():
+    from ml.llm.generate_feedback import validate  # pylint: disable=C0415
+
+    ok = "In our data, it appears in 52% of cases versus 0%. It is common."
+    assert validate(ok, {"52%", "0%"}) is None
+    assert "inventé" in validate("It appears in 75% of cases.", {"52%"})
+    assert validate("Your symptoms fit it.", set()) is not None
+    assert validate("You picked flu, which is correct.", set()) is not None
 
 
 def test_random_forest_is_still_explainable(rf_explainer):

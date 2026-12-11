@@ -33,6 +33,7 @@ import argparse
 import json
 import re
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -44,7 +45,7 @@ from ml.src.build_disease_sheets import SHEETS_PATH
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BANK_PATH = REPO_ROOT / "backend" / "data" / "case_bank.json"
 OLLAMA_URL = "http://localhost:11434/api/generate"
-DEFAULT_MODEL = "qwen2.5:7b"
+DEFAULT_MODEL = "qwen2.5:7b"  # meilleur que le 3b au test (déc. 2026)
 CHUNK_CHARS = 500  # taille cible d'un passage
 PASSAGES_PER_SHEET = 2
 SAVE_EVERY = 20  # cas
@@ -95,84 +96,135 @@ class SheetRetriever:
 # ----------------------------------------------------------------------
 # Prompt
 # ----------------------------------------------------------------------
-INSTRUCTIONS = """You are the teaching assistant of MediGuess, a health-awareness \
-game for the general public. The player sees the symptoms of a fictional patient and \
-picks a disease out of 4.
+# Leçons du 1er essai (qwen2.5:3b) : un petit modèle confond les rôles (dit
+# « correct » à une mauvaise réponse), mélange les fiches des 2 maladies,
+# inverse les symptômes absents et s'adresse au joueur comme au patient.
+# D'où : 1re phrase écrite par le code, faits réduits et formulés en clair,
+# fiche de l'autre maladie limitée à sa définition, contrôle a posteriori.
+INSTRUCTIONS = """You write short feedback for MediGuess, a health-awareness quiz \
+game. The player acts as a doctor who examined a fictional patient. The correct \
+diagnosis was {answer}. The player chose {chosen}.
 
-Write the feedback for the player, in English, addressing them as "you", in 3 to 4 \
-short sentences:
-1. {opening}
-2. Explain what sets {answer} apart from {versus}, based on the deciding symptoms \
-below.
-3. Add one useful fact about {answer} taken from the MedlinePlus excerpts (what it \
-is, or when to see a doctor).
+Write exactly 2 sentences in plain, everyday English:
+- Sentence 1: explain why this patient fits {answer} better than {versus}, using \
+the clues below. Present the percentages as "in our data".
+- Sentence 2: one useful fact about {answer}, taken from the MedlinePlus text about \
+{answer} (what it is, or when to see a doctor).
 
-Strict rules:
-- Use ONLY the information provided below. Do not invent any number, symptom, \
-treatment or medical fact.
-- The percentages come from a training dataset, not from clinical studies: present \
-them as "in our data". If a deciding symptom seems unrelated to the MedlinePlus \
-excerpts, only say that it guided the model, without presenting it as a typical \
-medical sign.
-- Use plain, everyday language.
-- No personal diagnosis or treatment advice; you may remind the player to see a \
-health professional.
-- Reply with the feedback text only, no title and no list."""
+Rules:
+- Do NOT say whether the player was right or wrong: this was already said.
+- Talk about "the patient". Never write "your symptoms" or "your eye".
+- Use only the clues and texts below. Do not add any other number or medical fact.
+- Facts from the text about {versus} are NOT about {answer}.
+- Do not start a sentence with "One useful fact" and do not mention \
+"MedlinePlus" or "the text".
+- Output only the 2 sentences, nothing else."""
 
 
-def format_factors(explanation):
-    lines = []
-    for f in explanation["factors"] + explanation.get("absent_clues", []):
-        state = "present in the patient" if f["present"] else "ABSENT in the patient"
-        towards = explanation["disease"] if f["direction"] == "pour" else explanation["versus"]
+def pct(value):
+    return f"{round(value * 100)}%"
+
+
+def format_clues(explanation):
+    """Faits du modèle, réduits à ce qu'un petit LLM ne peut pas mal lire :
+    les symptômes PRÉSENTS qui orientent vers la bonne réponse, et au plus
+    une absence parlante (symptôme typique de l'autre maladie, absent ici).
+    Renvoie (texte, pourcentages autorisés dans la réponse)."""
+    answer, versus = explanation["disease"], explanation["versus"]
+    lines, allowed = [], set()
+    present = [f for f in explanation["factors"] if f["present"] and f["direction"] == "pour"]
+    absent = [f for f in explanation.get("absent_clues", []) if f["direction"] == "pour"]
+    for f in present[:2]:
         lines.append(
-            f"- {f['symptom']} ({state}, points towards {towards}): present in "
-            f"{f['freq_disease']:.0%} of {explanation['disease']} cases in our data, "
-            f"versus {f['freq_versus']:.0%} of {explanation['versus']} cases"
+            f"- The patient HAS {f['symptom']}. In our data it appears in "
+            f"{pct(f['freq_disease'])} of {answer} cases versus "
+            f"{pct(f['freq_versus'])} of {versus} cases."
         )
-    return "\n".join(lines)
+        allowed |= {pct(f["freq_disease"]), pct(f["freq_versus"])}
+    for f in absent[:1]:
+        lines.append(
+            f"- The patient does NOT have {f['symptom']}, although in our data it "
+            f"appears in {pct(f['freq_versus'])} of {versus} cases "
+            f"(versus {pct(f['freq_disease'])} of {answer} cases)."
+        )
+        allowed |= {pct(f["freq_disease"]), pct(f["freq_versus"])}
+    if not lines:
+        lines.append(f"- No single symptom clearly separates {answer} from {versus} here.")
+    return "\n".join(lines), allowed
 
 
 def build_prompt(case, chosen, explanation, retriever):
+    """Renvoie (1re phrase écrite par le code, prompt, % autorisés)."""
     answer, versus = case["answer"], explanation["versus"]
-    correct = chosen == answer
-    opening = (
-        "Briefly congratulate the player: they found the right answer."
-        if correct
-        else f"Kindly tell the player it was not {versus} but {answer}."
-    )
+    if chosen == answer:
+        opening = f"Correct, it was {answer}!"
+    else:
+        opening = f"Not quite: it was {answer}, not {chosen}."
+    clues, allowed = format_clues(explanation)
     query = " ".join([answer, versus] + case["symptoms"])
-    sources = []
-    for disease in (answer, versus):
-        sheet = retriever.sheets[disease]
-        excerpt = "\n".join(retriever.retrieve(disease, query))
-        # Fiche d'un autre nom (synonyme ou famille de maladies) : on le dit
-        same = re.sub(r"\W", "", sheet["topic"].lower()) in re.sub(r"\W", "", disease)
-        scope = "" if same else f' (page "{sheet["topic"]}", which covers {disease})'
-        sources.append(f"### MedlinePlus excerpt on {disease}{scope}\n{excerpt}")
-    return "\n\n".join(
+    # Les intertitres des fiches (« What is X? ») sont retirés : le petit
+    # modèle les recopiait tels quels.
+    answer_text = "\n".join(
+        line for line in "\n".join(retriever.retrieve(answer, query)).split("\n")
+        if not line.endswith("?")
+    )
+    versus_text = retriever.retrieve(versus, query, k=1)[0] if retriever.retrieve(versus, query, k=1) else ""
+    prompt = "\n\n".join(
         [
-            INSTRUCTIONS.format(opening=opening, answer=answer, versus=versus),
-            f"## The case\nPatient's symptoms: {', '.join(case['symptoms'])}\n"
-            f"Correct answer: {answer}\nPlayer's answer: {chosen}",
-            f"## Deciding symptoms (exact model computation, {answer} versus {versus})\n"
-            + format_factors(explanation),
-            "## MedlinePlus excerpts\n" + "\n\n".join(sources),
+            INSTRUCTIONS.format(answer=answer, versus=versus, chosen=chosen),
+            f"## Patient's symptoms\n{', '.join(case['symptoms'])}",
+            f"## Clues ({answer} versus {versus})\n{clues}",
+            f"## MedlinePlus text about {answer} (use it for sentence 2)\n{answer_text}",
+            f"## MedlinePlus definition of {versus} (context only, NOT about {answer})\n"
+            f"{versus_text}",
         ]
     )
+    return opening, prompt, allowed
+
+
+# ----------------------------------------------------------------------
+# Contrôle du texte généré
+# ----------------------------------------------------------------------
+TALKS_TO_PATIENT = re.compile(
+    r"\b(your (symptoms?|eyes?|condition)|you (described|are experiencing)"
+    r"|symptoms you)\b", re.I)
+JUDGES_ANSWER = re.compile(
+    r"\b(which (is|was) (not )?correct|correctly|right answer|wrong answer|you (found|got|picked|chose))\b",
+    re.I)
+
+
+MENTIONS_SOURCE = re.compile(r"\b(medlineplus|the (medlineplus )?text|one useful fact)\b", re.I)
+
+
+def validate(text, allowed):
+    """Raison du refus, ou None si le texte est acceptable."""
+    numbers = set(re.findall(r"\d+(?:\.\d+)?\s?%", text))
+    unknown = {n.replace(" ", "") for n in numbers} - allowed
+    if unknown:
+        return f"pourcentage inventé {sorted(unknown)}"
+    if TALKS_TO_PATIENT.search(text):
+        return "s'adresse au joueur comme au patient"
+    if JUDGES_ANSWER.search(text):
+        return "juge la réponse du joueur"
+    if MENTIONS_SOURCE.search(text):
+        return "cite la source ou une formule interdite"
+    if len(re.findall(r"[.!?](\s|$)", text)) > 4:
+        return "trop long"
+    return None
 
 
 # ----------------------------------------------------------------------
 # Génération
 # ----------------------------------------------------------------------
-def ollama_generate(prompt, model, url=OLLAMA_URL, timeout=300):
+def ollama_generate(prompt, model, seed=0, url=OLLAMA_URL, timeout=300):
     body = json.dumps(
         {
             "model": model,
             "prompt": prompt,
             "stream": False,
-            # Température basse : on veut reformuler les faits, pas créer
-            "options": {"temperature": 0.2, "num_predict": 300},
+            # Température basse : on veut reformuler les faits, pas créer.
+            # seed : une autre graine à chaque nouvel essai après un refus.
+            "options": {"temperature": 0.2, "num_predict": 160, "seed": seed},
         }
     ).encode()
     request = urllib.request.Request(
@@ -182,10 +234,39 @@ def ollama_generate(prompt, model, url=OLLAMA_URL, timeout=300):
         return json.loads(response.read())["response"].strip()
 
 
+def check_ollama(model, url=OLLAMA_URL):
+    """Vérifie avant de commencer qu'Ollama répond et que le modèle est
+    installé ; sinon, message clair au lieu d'une erreur HTTP brute."""
+    tags_url = url.replace("/api/generate", "/api/tags")
+    try:
+        with urllib.request.urlopen(tags_url, timeout=10) as response:
+            installed = [m["name"] for m in json.loads(response.read())["models"]]
+    except urllib.error.URLError as err:
+        raise SystemExit(
+            "Ollama ne répond pas sur localhost:11434. Lancez l'application Ollama "
+            f"(ou « ollama serve ») puis réessayez. ({err})"
+        ) from err
+    # « qwen2.5:7b » est installé sous ce nom ; « mistral » sous « mistral:latest »
+    if model not in installed and f"{model}:latest" not in installed:
+        raise SystemExit(
+            f"Modèle « {model} » non installé dans Ollama.\n"
+            f"  Modèles installés : {', '.join(installed) or 'aucun'}\n"
+            f"  -> ollama pull {model}\n"
+            f"  ou relancez avec --model <un des modèles installés>"
+        )
+
+
 def clean(text):
     """Retire les éventuels guillemets / titres ajoutés par le modèle."""
     text = re.sub(r"^\s*(#+.*|\*\*.*\*\*)\n", "", text).strip()
+    # Le modèle met parfois ses phrases en liste (« - ») : on retire les puces
+    text = re.sub(r"(?m)^\s*[-*•]\s+", "", text)
+    # Une seule ligne : le modèle sépare souvent ses 2 phrases par un saut
+    text = re.sub(r"\s+", " ", text)
     return text.strip('"').strip()
+
+
+MAX_ATTEMPTS = 3
 
 
 def feedbacks_to_generate(case):
@@ -196,7 +277,21 @@ def feedbacks_to_generate(case):
         yield choice, choice, explanation
 
 
+def generate_checked(prompt, allowed, generate):
+    """Jusqu'à MAX_ATTEMPTS essais ; None si tous sont refusés (le jeu
+    affichera alors le feedback calculé)."""
+    for attempt in range(MAX_ATTEMPTS):
+        text = clean(generate(prompt, attempt))
+        reason = validate(text, allowed)
+        if reason is None:
+            return text, attempt
+        print(f"    refusé (essai {attempt + 1}) : {reason}\n      {text}")
+    return None, MAX_ATTEMPTS
+
+
 def run(bank, retriever, generate, limit=None, dry_run=False, save=None):
+    """generate(prompt, seed) -> texte. Les clés déjà présentes (même à None,
+    après échec) sont sautées : le script est reprenable."""
     done = 0
     for n, case in enumerate(bank["cases"], start=1):
         if limit is not None and done >= limit:
@@ -206,13 +301,15 @@ def run(bank, retriever, generate, limit=None, dry_run=False, save=None):
         if not todo:
             continue
         for key, chosen, explanation in todo:
-            prompt = build_prompt(case, chosen, explanation, retriever)
+            opening, prompt, allowed = build_prompt(case, chosen, explanation, retriever)
             if dry_run:
                 print(f"\n{'=' * 70}\nCase {n}, answer \"{chosen}\"\n{'=' * 70}\n{prompt}")
                 continue
             start = time.time()
-            existing[key] = clean(generate(prompt))
-            print(f"[cas {n}] {key} ({time.time() - start:.0f}s)\n  {existing[key]}\n")
+            text, _ = generate_checked(prompt, allowed, generate)
+            existing[key] = f"{opening} {text}" if text else None
+            shown = existing[key] or "(échec : feedback calculé conservé)"
+            print(f"[cas {n}] {key} ({time.time() - start:.0f}s)\n  {shown}\n")
         done += 1
         if save and not dry_run and done % SAVE_EVERY == 0:
             save(bank)
@@ -227,24 +324,35 @@ def main():
     parser.add_argument("--limit", type=int, default=None, help="Nb de cas à traiter.")
     parser.add_argument("--dry-run", action="store_true", help="Affiche les prompts.")
     parser.add_argument("--bank", default=str(BANK_PATH))
+    parser.add_argument(
+        "--overwrite", action="store_true",
+        help="Efface les textes déjà générés et recommence (ex. après un changement de prompt).",
+    )
     args = parser.parse_args()
 
     with open(args.bank, encoding="utf-8") as f:
         bank = json.load(f)
     with open(SHEETS_PATH, encoding="utf-8") as f:
         retriever = SheetRetriever(json.load(f)["sheets"])
+    if args.overwrite:
+        for case in bank["cases"]:
+            case.pop("llm_feedback", None)
 
     def save(data):
         with open(args.bank, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 
+    if not args.dry_run:
+        check_ollama(args.model)
     done = run(
-        bank, retriever, lambda p: ollama_generate(p, args.model),
+        bank, retriever, lambda p, seed: ollama_generate(p, args.model, seed),
         limit=args.limit, dry_run=args.dry_run, save=save,
     )
     total = sum(1 for c in bank["cases"] if len(c.get("llm_feedback", {})) == 4)
+    failed = sum(v is None for c in bank["cases"] for v in c.get("llm_feedback", {}).values())
     if not args.dry_run:
-        print(f"{done} cas traités ; {total}/{len(bank['cases'])} cas complets.")
+        print(f"{done} cas traités ; {total}/{len(bank['cases'])} cas complets ; "
+              f"{failed} textes refusés (feedback calculé conservé).")
 
 
 if __name__ == "__main__":
